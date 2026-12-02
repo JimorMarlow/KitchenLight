@@ -69,6 +69,7 @@ namespace klight
         // (позже MQTT) применялись к железу, а UI узнавал, что пора обновиться
         etl::optional<etl::settings::subscription> m_subscription;
         volatile bool m_update_ui = false;
+        uint32_t m_update_ui_at = 0;   ///< когда было внешнее изменение (для таймаута флага)
 
         void on_settings_changed(etl::settings::sender_id source);
     };

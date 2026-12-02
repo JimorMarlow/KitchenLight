@@ -97,6 +97,7 @@ namespace klight
         Serial.printf("[Light] settings changed by source %d, applying\n", static_cast<int>(source));
         m_light.apply_from_settings();
         m_update_ui = true;
+        m_update_ui_at = millis();
     }
 
     void light_server::setup_http_routes()
@@ -126,7 +127,10 @@ namespace klight
     void light_server::handle_api_status()
     {
         JsonDocument doc;
-        doc["connected"] = is_connected();
+
+        // Поля названы так, как их ожидает страница: wifi = ap/sta, mqtt = connected/...
+        doc["wifi"] = is_connected() ? "sta" : "ap";
+        doc["mqtt"] = "disconnected";   // MQTT появится на этапе Б7
         doc["mode"] = get_mode();
         doc["ip"] = get_ip_address();
         doc["hostname"] = get_hostname();
@@ -142,10 +146,14 @@ namespace klight
         m_server->sendHeader("Cache-Control", "no-cache, no-store, must-revalidate");
 
         JsonDocument doc;
+        // Флаг «было внешнее изменение» живёт не дольше 5 с: если клиент не опросил
+        // состояние, флаг не должен запирать отправку навсегда
+        const bool update_pending = m_update_ui && (millis() - m_update_ui_at < 5000);
+        m_update_ui = false;
+
         doc["power"] = m_light.is_active();
         doc["brightness"] = m_light.brightness_percent();
-        doc["update"] = m_update_ui;
-        m_update_ui = false;
+        doc["update"] = update_pending;
 
         String response;
         serializeJson(doc, response);
@@ -223,6 +231,7 @@ namespace klight
         JsonDocument doc;
         doc["name"] = m_device_info.name;
         doc["description"] = m_device_info.description;
+        doc["icon_svg"] = LIGHT_DEVICE_ICON_SVG;
 
         String response;
         serializeJson(doc, response);
