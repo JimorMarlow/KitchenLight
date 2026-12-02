@@ -1,5 +1,5 @@
 /*
-    Главной класс управления светом
+    Главный класс управления светом
 */
 
 #pragma once 
@@ -9,8 +9,6 @@
 #include "etl/etl_settings.h"
 #include "settings.h"
 
-// #define USE_SETTINGS
-
 class light_control
 {
 public:
@@ -18,27 +16,29 @@ public:
     virtual ~light_control() = default;
 
     virtual bool init(int pwm_channel, uint32_t frequency, uint8_t resolution);
-    virtual bool tick(); // call in loop(), true - fade timer finished
+    virtual bool restore();   // применить сохранённые настройки: питание и яркость
+    virtual bool tick();      // call in loop(), true - fade timer finished
 
     virtual bool is_active() const;
     virtual void set_active(bool state);
 
-    virtual float brightness() const;
-    virtual void set_brightness(float brightness_value);
+    virtual float brightness() const;            // 0..1 — для плавного изменения
+    virtual float brightness_percent() const;    // 0..100 — как в веб-интерфейсе и топиках
+    virtual void set_brightness(float brightness_value);      // 0..1
+    virtual void set_brightness_percent(float percent);       // 0..100
+
+    virtual bool power_on_start() const;          // восстанавливать питание после перезагрузки
+    virtual void set_power_on_start(bool value);
 
     virtual void welcome_blink(); // отладочное мигание 
 
 protected:
-    virtual void fade_to(float brightness); // Плавное изменение ярковсти от текущего значения до указанного
+    virtual void fade_to(float brightness); // Плавное изменение яркости от текущего значения до указанного
 
 private:
-    bool    _state      = false;    // Велючен свет или нет
-#ifndef USE_SETTINGS
-    float   _brightness = 1.0;      // Целевой уровень яркости
-#else 
+    bool    _state = false;    // Включен свет или нет
     etl::settings::data<settings::kitchen_light_t> _settings;   // Сохранение настроек в постоянной памяти
-#endif//USE_SETTINGS
 
     etl::shared_ptr<etl::led> _led;
-    uint32_t    _fade_toggle_duration = 1000; // ms, Вреия полного цикла переключения  
+    uint32_t    _fade_toggle_duration = 1000; // ms, Время полного цикла переключения
 };

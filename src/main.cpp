@@ -12,7 +12,6 @@
 etl::shared_ptr<etl::led> lightLED = etl::make_shared<etl::led>(LED_PIN, false);
 #include "light_control.h"
 light_control light(lightLED, LIGHT_TOGGLE_DELAY);
-volatile float brightness_level = 1.0; // запомненный уровень яркости 
 
 // Сигнал - плавно мигнуть для пользователя в качестве обратной связи
 uint32_t FADE_INTERVAL = 300;
@@ -40,7 +39,7 @@ void setup() {
     Serial.println("light control started...");
     light.init(LIGHT_CHANNEL, LIGHT_FREQUENCY, LIGHT_RESOLUTION); // Чтобы не было слышно пищания на низкой частоте - сделать 30КГц и максимально возможное разрешение 10 бит для плавности
     //  lightLED->fade(welcome_blink);
-    light.set_brightness(brightness_level);
+    light.restore();   // применить сохранённые настройки: питание и яркость
    
     // Датчик расстояния
     Wire.begin();

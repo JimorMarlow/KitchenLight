@@ -2,20 +2,15 @@
 #include "etl/etl_utility.h"
 
 light_control::light_control(etl::shared_ptr<etl::led> led, uint32_t fade_toggle_duration /*= 1000*/)
-: _led(led)
+: _settings(settings::kitchen_light_path, settings::kitchen_light_update_delay)
+, _led(led)
 , _fade_toggle_duration(fade_toggle_duration)
-#ifdef USE_SETTINGS
-, _settings(settings::kitchen_light_path, settings::kitchen_light_update_delay)
-#endif//USE_SETTINGS
 {
 }
 
 bool light_control::init(int pwm_channel, uint32_t frequency, uint8_t resolution)
 {
-#ifdef USE_SETTINGS
     _settings.init();
-#endif//USE_SETTINGS
-
     if(_led)
     {
         _led->init_pwm(pwm_channel, frequency, resolution);
@@ -24,49 +19,76 @@ bool light_control::init(int pwm_channel, uint32_t frequency, uint8_t resolution
     return false;
 }
 
+bool light_control::restore()
+{
+    // power_on_start == false — после перезагрузки свет всегда выключен
+    auto saved = _settings.get();
+    _state = saved.restore_power_on_start ? saved.power : false;
+
+    fade_to(is_active() ? brightness() : 0.0);
+    return true;
+}
+
 bool light_control::tick() // true - fade timer finished
 {
-#ifdef USE_SETTINGS
     _settings.tick();
-#endif//USE_SETTINGS
 
     if(_led) return _led->tick();
     return false;
 }
 
 bool light_control::is_active() const { return _state; }
+
 void light_control::set_active(bool state) 
 { 
-    _state = state; 
+    _state = state;
+
+    // Питание сохраняем вместе с яркостью: это же значение уходит в топик state
+    auto data = _settings.get();
+    data.power = state;
+    _settings.set(data);
+
     // включить свет до уровня brightness()
     fade_to(is_active() ? brightness() : 0.0);
 }
 
 float light_control::brightness() const { 
-#ifndef USE_SETTINGS
-    return _brightness; 
-#else 
-    return _settings.get().brightness;
-#endif//USE_SETTINGS
+    return _settings.get().brightness / 100.0f;
 }
+
+float light_control::brightness_percent() const {
+    return _settings.get().brightness;
+}
+
 void light_control::set_brightness(float brightness_value) 
 { 
-#ifndef USE_SETTINGS
-    _brightness = etl::clamp<float>(brightness_value, 0.0, 1.0);
-#else 
+    set_brightness_percent(brightness_value * 100.0f);
+}
+
+void light_control::set_brightness_percent(float percent)
+{
     auto data = _settings.get();
-    data.brightness = etl::clamp<float>(brightness_value, 0.0, 1.0);
+    data.brightness = etl::clamp<float>(percent, 0.0f, 100.0f);
     _settings.set(data);
-#endif//USE_SETTINGS
 
     if(is_active()) {
         fade_to(brightness());
     }
 }
 
+bool light_control::power_on_start() const {
+    return _settings.get().restore_power_on_start;
+}
+
+void light_control::set_power_on_start(bool value) {
+    auto data = _settings.get();
+    data.restore_power_on_start = value;
+    _settings.set(data);
+}
+
 void light_control::fade_to(float brightness)
 {
-     // Плавное изменение ярковсти от текущего значения до указанного
+     // Плавное изменение яркости от текущего значения до указанного
      if(_led)
      {
         float cur_brightness = _led->get_brightness();

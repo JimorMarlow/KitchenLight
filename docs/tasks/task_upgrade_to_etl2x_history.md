@@ -65,3 +65,61 @@
   остаётся на потом, когда появится аппарат.
 - Датчик VL53L0X: в `setup()` при отсутствии сенсора печатается «Failed to detect and initialize
   sensor!», но `startContinuous()` вызывается в любом случае — поведение прежнее, не менялось.
+
+## Задача Б, этап Б0. Инвентаризация light_* в ETLTest (2026-12-02)
+
+### Состав кода
+
+| Файл | Размер | Роль |
+|---|---|---|
+| `light_webui.h` | 10.7 КБ | `kitchen_light_t` (power, brightness 1..100, restore_power_on_start), `data::app()`, `light_control_server` |
+| `light_webui.cpp` | 25.1 КБ | 586 строк: `begin()`, подключение WiFi, HTTP-обработчики, mDNS |
+| `light_webui_html.h` | 22.4 КБ | страница в PROGMEM (CSS + JS + разметка), слайдер яркости `min=5 max=100` |
+| `light_webui_mgr.h` | 8.5 КБ | `web_manager`: создание content/settings серверов, factory reset |
+| `light_mqtt.h/.cpp` | 14.5 КБ | MQTT wqtt.ru + Алиса (черновик, в Б1 не входит) |
+
+### Маршруты
+
+`/`, `/favicon.ico`, `/apple-touch-icon.png`, `/apple-touch-icon-precomposed.png`,
+`/api/status`, `/api/config`, `/api/device_info`, `/api/ui_config`, `/api/state`,
+`/api/control` (POST), `/api/settings` (POST). Заглушек и TODO в обработчиках нет —
+все реализованы.
+
+### Что выяснено (проблемы для Б1)
+
+1. **Своя модель WiFi.** Сервер сам вызывает `WiFi.begin()` с блокирующим циклом до 10 с,
+   при неудаче поднимает AP (`connect_from_saved_config`, строки 196–253). В Moonshine та же
+   задача решена через `etl::wifi::manager` — неблокирующе и без переинициализации.
+2. **Переключение серверов рвёт Wi-Fi.** `light_webui_mgr` вызывает базовые
+   `start_settings()` / `start_content()`, а они переинициализируют Wi-Fi. В Moonshine это
+   обошли (`web-ui.cpp:60-87`: свои `activate_*` через `*_http_only()`), потому что иначе
+   точка доступа гаснет и клиент отваливается.
+3. **«Эхо» — рабочий, но хрупкий.** `m_update_UI` ставится в `on_settings_changed`, отдаётся
+   в `/api/state` полем `update` и сбрасывается при чтении. Таймаута нет: если клиент не
+   опросит состояние, флаг останется стоять.
+4. **Единицы яркости.** В UI — проценты 5..100, в `light_control` KitchenLight — доли 0..1
+   (`fade_to`). На границе нужно преобразование, иначе яркость будет битой.
+5. **`kitchen_light_t::operator=`** написан вручную — это источник `-Wdeprecated-copy`,
+   который виден в сборках.
+6. **mDNS** инициализируется вручную в `start_http_server`, а в ETL 2.0 базовый
+   `web_server_base_t` делает это сам через `wifi::manager` — двойная инициализация.
+
+### Вывод
+
+Переносить как есть нельзя: вместе со страницей и API перетащим известную проблему
+с разрывом Wi-Fi при переключении на сервер настроек. Для Б1 берём **страницу, API и
+сервер контента**, а сетевую часть приводим к модели Moonshine (`etl::wifi::manager`,
+неблокирующее переключение через `*_http_only()`).
+## Задача Б, шаг Б1.1. Сохранение настроек (2026-12-02)
+
+- В `light_control.h` `USE_SETTINGS` был закомментирован — настройки не сохранялись вообще
+  (яркость жила в `_brightness`, питания в настройках не было). Включено.
+- `settings::kitchen_light_t`: `power`, `brightness` (0..100 %, как в топиках wqtt.ru и Алисы),
+  `restore_power_on_start`; ручной `operator=` убран — он был источником `-Wdeprecated-copy`.
+- `light_control`: хранение в процентах, `fade_to` в долях; `set_active()` сохраняет питание;
+  добавлены `restore()`, `brightness_percent()`, `set_brightness_percent()`,
+  `power_on_start()` / `set_power_on_start()`.
+- `main.cpp`: вместо `light.set_brightness(1.0)` вызывается `light.restore()`.
+- Сборка: RAM 15 684 (+240 к 15 444), Flash 377 972 (+46.8 КБ — подтянулись FileData/LittleFS).
+- На плате: стартует, `restore()` применил яркость 100 % и питание OFF, `/kitchen_light.cfg` создаётся.
+- Версия: 0.2.3 → **0.3.0** (MINOR, новая функция).
