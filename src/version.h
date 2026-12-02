@@ -7,7 +7,7 @@
 
 #define KL_VERSION_MAJOR 0
 #define KL_VERSION_MINOR 4
-#define KL_VERSION_PATCH 0
+#define KL_VERSION_PATCH 1
 
 // Хелпер для stringify
 #define KL_STRINGIFY_HELPER(x) #x

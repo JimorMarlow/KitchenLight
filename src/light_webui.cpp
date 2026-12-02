@@ -301,6 +301,7 @@ namespace klight
         m_content->set_on_settings_callback(&on_settings_requested);
 
         m_settings = etl::make_shared<light_settings_server>(cfg);
+        m_settings->set_device_info(m_device_info);   // иначе страница настроек покажет "ESP Device v1.0.0"
         m_settings->set_on_content_callback(&on_content_requested);
 
         if (m_wifi) {
@@ -314,6 +315,12 @@ namespace klight
         // Хранилище настроек webui нужно инициализировать ДО менеджера Wi-Fi:
         // иначе он не увидит файл и возьмёт библиотечные имена espdevice / ESP_Device_AP
         etl::webui::settings::init_wifi_config(make_default_config(), false);
+
+        // Настройки интерфейса тоже нужно создать, иначе страница настроек пустая,
+        // а сохранение темы/языка молча ничего не делает
+        etl::webui::ui_config_t ui_defaults;
+        ui_defaults.set_language("ru");
+        etl::webui::settings::init_ui_config(ui_defaults, false);
 
         etl::webui::server_config_t cfg = make_default_config();
         if (auto saved = etl::webui::settings::load_wifi_config(); saved) {
