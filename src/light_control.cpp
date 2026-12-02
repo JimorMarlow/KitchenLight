@@ -86,6 +86,15 @@ void light_control::set_power_on_start(bool value) {
     _settings.set(data);
 }
 
+void light_control::apply_from_settings()
+{
+    // Внешнее изменение (webui/MQTT уже записали настройки) — только применить к железу
+    auto saved = _settings.get();
+    _state = saved.power;
+
+    fade_to(is_active() ? brightness() : 0.0);
+}
+
 void light_control::fade_to(float brightness)
 {
      // Плавное изменение яркости от текущего значения до указанного

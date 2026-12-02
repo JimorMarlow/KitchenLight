@@ -6,7 +6,7 @@
 // and config files: package.json will be patched...
 
 #define KL_VERSION_MAJOR 0
-#define KL_VERSION_MINOR 3
+#define KL_VERSION_MINOR 4
 #define KL_VERSION_PATCH 0
 
 // Хелпер для stringify

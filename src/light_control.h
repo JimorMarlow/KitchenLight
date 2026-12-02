@@ -30,6 +30,12 @@ public:
     virtual bool power_on_start() const;          // восстанавливать питание после перезагрузки
     virtual void set_power_on_start(bool value);
 
+    // Доступ к настройкам: нужен веб-интерфейсу и MQTT для подписки на изменения
+    etl::settings::data<settings::kitchen_light_t>& settings() { return _settings; }
+
+    // Применить настройки к железу без записи в файл (внешнее изменение)
+    virtual void apply_from_settings();
+
     virtual void welcome_blink(); // отладочное мигание 
 
 protected:

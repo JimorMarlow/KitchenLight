@@ -28,6 +28,13 @@ pio pkg update
 
 ### История изменений
 
+#### 0.4.0 (2026-12-02)
+- добавлен веб-интерфейс: страница управления лампой (питание, яркость, состояние) и API `/api/state`, `/api/control`, `/api/settings`, `/api/status`, `/api/config`
+- код перенесён из ETLTest, но сеть переписана по схеме Moonshine: один `etl::wifi::manager`, переключение content ↔ settings только по HTTP (`stop_http_only`/`start_http_only`) — Wi-Fi не переинициализируется
+- точка доступа `KitchenLight`, mDNS `kitchenlight.local`
+- добавлена схема разделов `partitions/esp32c3_spiffs.csv` (app 1.9 МБ, LittleFS 320 КБ): с webui прошивка выросла до 1.2 МБ, в старой схеме оставалось ~4 % запаса
+- сборка `esp32c3`: RAM 41 008 (12.5%), Flash 1 261 845 (66.4%)
+
 #### 0.3.0 (2026-12-02)
 - включено сохранение настроек: `USE_SETTINGS` был закомментирован — питание и яркость теперь хранятся в LittleFS через `etl::settings::data`
 - яркость в настройках — проценты 0..100, как в топиках wqtt.ru / Алисы; внутри `light_control` пересчёт в 0..1 для плавного изменения

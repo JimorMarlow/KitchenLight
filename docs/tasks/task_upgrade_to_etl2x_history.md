@@ -123,3 +123,44 @@
 - Сборка: RAM 15 684 (+240 к 15 444), Flash 377 972 (+46.8 КБ — подтянулись FileData/LittleFS).
 - На плате: стартует, `restore()` применил яркость 100 % и питание OFF, `/kitchen_light.cfg` создаётся.
 - Версия: 0.2.3 → **0.3.0** (MINOR, новая функция).
+## Задача Б, шаг Б1.2. Перенос webui (2026-12-02)
+
+Перенесено из ETLTest, но с переписанной сетевой частью:
+
+- `src/light_webui_html.h` — страница перенесена как есть, кроме одной правки:
+  `LIGHT_DEVICE_ICON_SVG` стал `inline const char* const`, иначе при включении заголовка
+  в два .cpp получалось `multiple definition`.
+- `src/light_webui.{h,cpp}` — новое: `klight::light_server` (страница + API),
+  `klight::light_settings_server` (обёртка над `server_setup`), `klight::web_manager`.
+  Модель сети — как в Moonshine: один `etl::wifi::manager`, переключение
+  `stop_http_only()` / `start_http_only()`, Wi-Fi не переинициализируется.
+- API: `/`, `/api/status`, `/api/state`, `/api/control` (POST), `/api/settings` (POST),
+  `/api/config`, `/api/device_info`, `/api/ui_config`, иконки отвечают 204.
+- Настройки пишутся через `light_control::set_active()` / `set_brightness_percent()`;
+  подписка на изменения извне (`on_settings_changed`) применяет их к железу и ставит
+  флаг для UI — заготовка под защиту от «эха» (Б3).
+- `light_control`: добавлены `settings()` (доступ для подписки) и `apply_from_settings()`.
+- Имя по умолчанию: точка доступа `KitchenLight`, mDNS `kitchenlight.local`.
+
+### Проблема с размером прошивки
+
+С webui прошивка выросла с 377 972 до 1 261 845 байт: подтянулись `WebServer`, mDNS и TLS.
+В штатной схеме разделов (app 1.25 МБ) оставалось 4 % — на MQTT не хватило бы.
+Добавлена схема `partitions/esp32c3_spiffs.csv` (как в ETLTest): app 1.9 МБ, LittleFS 320 КБ.
+
+Итог сборки: RAM 41 008 (12.5%), Flash 1 261 845 (66.4%).
+
+### Проверка на плате
+
+Прошито. В консоли: `AP started, IP: 192.168.4.1`, `mDNS initialized`,
+`[Light] HTTP started on port 80`, `[WebManager] content server active`.
+Проверка страницы с телефона — за пользователем (Б2).
+### Имена точки доступа и mDNS
+
+Первые прогоны поднимали `ESP_Device_AP` / `espdevice`: менеджер Wi-Fi читает конфиг из LittleFS
+сам, а хранилище `etl::webui::settings` не было инициализировано, поэтому и чтение, и запись
+возвращали пусто. Исправлено: в `web_manager::start()` сначала `init_wifi_config(...)`, затем
+чтение конфига; если `ap_ssid` остался библиотечным (`ESP_Device_*`), имя хоста и SSID
+переписываются на `kitchenlight` / `KitchenLight`. Wi-Fi креды не трогаются.
+
+Проверено в консоли: `start_ap() SSID: KitchenLight`, `init_mdns() hostname: kitchenlight`.
