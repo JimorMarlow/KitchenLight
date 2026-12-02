@@ -6,13 +6,6 @@ namespace klight
 {
     static mqtt_bridge* s_bridge = nullptr;
 
-    static const char* WILL_TOPIC = "/home/guest/light/kitchen_workarea/online";
-
-    const char* mqtt_bridge::will_topic()
-    {
-        return WILL_TOPIC;
-    }
-
     mqtt_bridge::mqtt_bridge(light_control& light)
         : m_light(light)
     {
@@ -39,7 +32,9 @@ namespace klight
         cfg.enabled = true;
 
         m_mgr = etl::make_shared<etl::mqtt::manager>(cfg);
-        m_mgr->set_will(WILL_TOPIC, "offline", 1, true);
+        // Will вместо отдельного топика доступности: дашборд и Алиса читают только
+        // состояние, и «нет питания» для лампы означает «не горит» — публикуем 0
+        m_mgr->set_will(::mqtt::topic::kitchen::workarea::power::state, "0", 1, true);
         m_mgr->set_message_callback(this, &mqtt_bridge::message_trampoline);
 
         // Статус MQTT нужен, чтобы подписаться на топики именно после CONNACK

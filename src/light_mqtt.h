@@ -34,9 +34,6 @@ namespace klight
         bool is_connected() const;
         etl::mqtt::status_t status() const;
 
-        // Топик доступности: брокер публикует will, если устройство пропадёт
-        static const char* will_topic();
-
     private:
         light_control& m_light;
 
