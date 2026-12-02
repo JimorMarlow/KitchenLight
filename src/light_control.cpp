@@ -39,14 +39,14 @@ bool light_control::tick() // true - fade timer finished
 
 bool light_control::is_active() const { return _state; }
 
-void light_control::set_active(bool state) 
+void light_control::set_active(bool state, etl::settings::sender_id source) 
 { 
     _state = state;
 
     // Питание сохраняем вместе с яркостью: это же значение уходит в топик state
     auto data = _settings.get();
     data.power = state;
-    _settings.set(data);
+    _settings.set(data, source);
 
     // включить свет до уровня brightness()
     fade_to(is_active() ? brightness() : 0.0);
@@ -60,16 +60,16 @@ float light_control::brightness_percent() const {
     return _settings.get().brightness;
 }
 
-void light_control::set_brightness(float brightness_value) 
-{ 
-    set_brightness_percent(brightness_value * 100.0f);
+void light_control::set_brightness(float brightness_value, etl::settings::sender_id source)
+{
+    set_brightness_percent(brightness_value * 100.0f, source);
 }
 
-void light_control::set_brightness_percent(float percent)
+void light_control::set_brightness_percent(float percent, etl::settings::sender_id source)
 {
     auto data = _settings.get();
     data.brightness = etl::clamp<float>(percent, 0.0f, 100.0f);
-    _settings.set(data);
+    _settings.set(data, source);
 
     if(is_active()) {
         fade_to(brightness());

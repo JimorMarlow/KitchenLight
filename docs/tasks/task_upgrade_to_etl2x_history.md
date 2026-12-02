@@ -198,3 +198,123 @@
 - `/api/device_info` отдаёт `icon_svg`, иначе на странице управления не было иконки.
 
 Версия 0.4.2, сборка: RAM 41 008 (12.5%), Flash 1 265 779 (66.6%).
+## Задача Б, этап Б5. Анализ MQTT-библиотек (2026-12-02)
+
+Требования пользователя: Arduino core 3.x; живой проект с современными обновлениями и хорошим
+рейтингом; **без TLS** (обычный TCP, чтобы не возиться с сертификатами на устройстве, которое
+работает годами без обновлений).
+
+Данные с GitHub API на 2026-12-02:
+
+| Библиотека | Звёзды | Последний релиз | Последний push | Открытых issue | Асинхронная |
+|---|---|---|---|---|---|
+| `bertmelis/espMqttClient` | 123 | v1.7.3, 2026-06-22 | 2026-11-21 | 1 | да |
+| `marvinroger/async-mqtt-client` | 929 | v0.9.0, **2021-07-25** | 2026-10-28 | 57 | да |
+| `256dpi/arduino-mqtt` | 1095 | — | 2026-11-18 | 8 | **нет** (блокирующая) |
+| `knolleary/PubSubClient` | ~4000 | 2.8, 2020 | — | — | нет, текущая зависимость |
+
+`plapointe6/AsyncMqttClient` — репозиторий недоступен (404), вычеркнут.
+
+### Наблюдение, которое решает вопрос
+
+Последний релиз `async-mqtt-client` (v0.9.0, 2021) выпущен пользователем **bertmelis** — тем же,
+кто ведёт `espMqttClient`. То есть `espMqttClient` — это преемник той самой библиотеки, а не
+посторонний проект. У него 1 открытая issue против 57 у предшественника.
+
+### Рекомендация
+
+**`bertmelis/espMqttClient`**:
+
+- асинхронная, MQTT 3.1.1, для ESP8266/ESP32 на Arduino-фреймворке — совпадает с нашими платформами;
+- TLS вынесен в отдельный модуль `espMqttClientSecure`, базовый `espMqttClient` работает по
+  обычному TCP — ровно то, что нужно;
+- проект живой: релиз в июне 2026, коммиты в ноябре 2026, одна открытая issue;
+- MIT, есть PlatformIO-пакет.
+
+Минус: 123 звезды против 929 у предшественника, но это возраст проекта, а не качество;
+предшественник пять лет без релиза.
+
+### Схема синхронизации (проект, этап Б4)
+
+Топики из `ETLSecrets/secret.h`:
+
+| Что | Топик | Формат |
+|---|---|---|
+| питание, команда | `/home/guest/light/kitchen_workarea/set` | `1` / `0` |
+| питание, состояние | `/home/guest/light/kitchen_workarea/state` | `1` / `0` |
+| яркость, команда | `/home/guest/light/kitchen_workarea/brightness/set` | `0..100` (float, шаг 1) |
+| яркость, состояние | `/home/guest/light/kitchen_workarea/brightness/state` | `0..100` |
+
+Логика, чтобы Алиса, веб-интерфейс и дашборд wqtt.ru не расходились:
+
+1. после подключения — подписка на оба `.../set` и публикация текущих состояний (retain),
+   чтобы дашборд и Алиса сразу увидели реальные значения;
+2. пришла команда в `.../set` → `light_control::set_active()` / `set_brightness_percent()`
+   с источником `mqtt`; подписчик webui применяет изменение к железу и помечает UI к обновлению
+   (это уже работает в Б3);
+3. любое изменение настроек с источником **не** `mqtt` (webui, будущий system) → публикация
+   нового состояния в `.../state` с retain;
+4. изменения с источником `mqtt` повторно не публикуем — иначе будет эхо между устройством
+   и брокером.
+## Задача Б, этап Б6. Новый etl_mqtt на espMqttClient (2026-12-03)
+
+Выбрана библиотека `bertmelis/espMqttClient` v1.7.3, модуль `espMqttClient` (обычный TCP;
+TLS вынесен в отдельный `espMqttClientSecure` и нам не нужен).
+
+Сделано в ETL:
+
+- `etl_mqtt.h/.cpp` переписаны с PubSubClient на espMqttClient;
+- публичный API сохранён: `begin`/`stop`/`tick`/`subscribe`/`unsubscribe`/`publish`,
+  статус по-прежнему через `notify<status_t>`;
+- callback сообщений стал POD-функцией
+  `void (*)(void* ctx, const char* topic, const uint8_t* payload, size_t len)` — ушёл `std::function`;
+- LWT: `set_will(topic, payload, qos, retain)`; при подключении публикуется `online`,
+  при штатном `stop()` — `offline`;
+- переподключение с паузой 2..60 с, сброс при успешном CONNACK;
+- `tick()` на ESP8266 вызывает `m_client.loop()`, на ESP32 — только переподключение;
+- `platformio.ini` ETL: `knolleary/PubSubClient@^2.8` → `bertmelis/espMqttClient@^1.7.3`;
+- версия ETL: 2.0.0 → **2.1.0**.
+
+Сборка ETL: esp8266, esp32c3, esp32-wroom-32u — SUCCESS.
+
+## Задача Б, этап Б8. Чистка ETLTest (2026-12-03)
+
+- удалены `src/light_webui.{h,cpp}`, `src/light_webui_html.h`, `src/light_webui_mgr.h`,
+  `src/light_mqtt.{h,cpp}`;
+- `main.cpp` очищен от `USE_WIFI_UI_SERVER` (блоки include/setup/loop) и структуры `simulation_t`;
+- ETLTest остаётся чистым стендом: только `test_all()`.
+
+Сборка шести конфигураций: SUCCESS.
+RAM: d1_mini_lite/nodemcuv3 37 060, esp32c3 14 668, esp32-wroom-* 22 404.
+
+Примечание: пока ETL 2.1.0 не опубликован, ETLTest и KitchenLight указывают на `../ETL`.
+После публикации вернуть `https://github.com/JimorMarlow/ETL@^2.1.0`.
+## Задача Б, этап Б7. MQTT в KitchenLight (2026-12-03)
+
+Добавлено:
+
+- `src/light_mqtt.{h,cpp}` — `klight::mqtt_bridge`: создаёт `etl::mqtt::manager`, ставит will
+  на `.../kitchen_workarea/online` (`offline`), подписывается на настройки и на статус MQTT;
+- `light_control`: сеттеры получили источник (`sender_id`), webui передаёт `webui`,
+  кнопка/датчик — `system`, MQTT — `mqtt`. Это и есть защита от эха между каналами;
+- при CONNACK: подписка на `.../set` и `.../brightness/set`, публикация текущих состояний
+  в `.../state` с retain;
+- изменение настроек с источником ≠ `mqtt` публикуется в брокер; свои же команды не публикуются;
+- `/api/status` отдаёт реальный статус MQTT через `klight::mqtt_is_connected()`;
+- `src/secret.h` скопирован из ETLSecrets, добавлен `src/secret.h.example`, `src/secret.h`
+  внесён в `.gitignore`.
+
+Проверка на плате (esp32c3, сеть FIREFLY):
+
+```
+[etl::mqtt] connecting to m1.wqtt.ru:16208
+[etl::mqtt] connected, session present: 0
+[etl::mqtt] subscribe /home/guest/light/kitchen_workarea/set (qos 0)
+[etl::mqtt] subscribe /home/guest/light/kitchen_workarea/brightness/set (qos 0)
+```
+
+`/api/status`: `{"wifi":"sta","mqtt":"connected","ip":"192.168.31.221","hostname":"kitchenlight"}`.
+`/api/state`: `{"power":false,"brightness":100,"update":false}`.
+
+Версия KitchenLight: 0.4.2 → **0.5.0**. Сборка: RAM 41 064 (12.5%), Flash 1 288 053 (67.8%).
+Осталось проверить управление из Алисы и дашборда wqtt.ru (за пользователем).

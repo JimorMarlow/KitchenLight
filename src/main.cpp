@@ -15,7 +15,9 @@ light_control light(lightLED, LIGHT_TOGGLE_DELAY);
 
 // Веб-интерфейс: Wi-Fi, страница управления лампой и сервер настроек
 #include "light_webui.h"
+#include "light_mqtt.h"
 etl::shared_ptr<klight::web_manager> web_mgr;
+etl::shared_ptr<klight::mqtt_bridge> mqtt_bridge;
 
 // Сигнал - плавно мигнуть для пользователя в качестве обратной связи
 uint32_t FADE_INTERVAL = 300;
@@ -50,6 +52,12 @@ void setup() {
     if (!web_mgr->start(false)) {
         Serial.println("Web UI start failed");
     }
+
+    // MQTT: команды из Алисы/дашборда wqtt.ru и публикация состояния
+    mqtt_bridge = etl::make_shared<klight::mqtt_bridge>(light);
+    if (!mqtt_bridge->begin()) {
+        Serial.println("MQTT bridge start failed");
+    }
    
     // Датчик расстояния
     Wire.begin();
@@ -71,6 +79,7 @@ void loop()
 {
   // Веб-интерфейс: обслуживание Wi-Fi, клиентов и отложенных переключений серверов
   if(web_mgr) web_mgr->tick();
+  if(mqtt_bridge) mqtt_bridge->tick();
 
   // Управление светом
   if(light.tick()) { 

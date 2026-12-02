@@ -1,6 +1,7 @@
 #include "light_webui.h"
 
 #include <ArduinoJson.h>
+#include "light_mqtt.h"
 
 #if defined(ETL_ESP8266) || defined(ETL_ESP32)
 
@@ -130,7 +131,7 @@ namespace klight
 
         // Поля названы так, как их ожидает страница: wifi = ap/sta, mqtt = connected/...
         doc["wifi"] = is_connected() ? "sta" : "ap";
-        doc["mqtt"] = "disconnected";   // MQTT появится на этапе Б7
+        doc["mqtt"] = klight::mqtt_is_connected() ? "connected" : "disconnected";
         doc["mode"] = get_mode();
         doc["ip"] = get_ip_address();
         doc["hostname"] = get_hostname();
@@ -176,11 +177,11 @@ namespace klight
         // Значения пишутся в настройки с источником webui:
         // подписчик на свои же изменения не срабатывает
         if (doc["power"].is<bool>()) {
-            m_light.set_active(doc["power"].as<bool>());
+            m_light.set_active(doc["power"].as<bool>(), etl::settings::sender_id::webui);
         }
 
         if (doc["brightness"].is<float>() || doc["brightness"].is<int>()) {
-            m_light.set_brightness_percent(doc["brightness"].as<float>());
+            m_light.set_brightness_percent(doc["brightness"].as<float>(), etl::settings::sender_id::webui);
         }
 
         JsonDocument resp;

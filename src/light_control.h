@@ -20,12 +20,12 @@ public:
     virtual bool tick();      // call in loop(), true - fade timer finished
 
     virtual bool is_active() const;
-    virtual void set_active(bool state);
+    virtual void set_active(bool state, etl::settings::sender_id source = etl::settings::sender_id::system);
 
     virtual float brightness() const;            // 0..1 — для плавного изменения
     virtual float brightness_percent() const;    // 0..100 — как в веб-интерфейсе и топиках
-    virtual void set_brightness(float brightness_value);      // 0..1
-    virtual void set_brightness_percent(float percent);       // 0..100
+    virtual void set_brightness(float brightness_value, etl::settings::sender_id source = etl::settings::sender_id::system);      // 0..1
+    virtual void set_brightness_percent(float percent, etl::settings::sender_id source = etl::settings::sender_id::system);       // 0..100
 
     virtual bool power_on_start() const;          // восстанавливать питание после перезагрузки
     virtual void set_power_on_start(bool value);
