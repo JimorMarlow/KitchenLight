@@ -83,6 +83,8 @@ On Windows it is `& "$env:USERPROFILE\.platformio\penv\Scripts\pio.exe" run -e e
   VL53L0X). Add a new library only on request; do not bump versions "while at it".
   This is a single-purpose env (`[env:esp32c3]`); the `-D BOARD_ESP32_C3_SUPER_MINI` and USB CDC flags
   are required for the board, not leftovers.
+- **Never raise the ETL version in `lib_deps` on your own.** Ask the user and wait for an explicit
+  "yes": the pin switches the firmware to a specific release, which may not be published yet.
 - `src/version.h` — firmware version; `sync_version.py` copies it into `package.json` at build time.
   Bump PATCH for regular changes, MINOR for new features.
 - Never commit or push to git yourself. When a development stage is finished and the user asked to
