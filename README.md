@@ -28,6 +28,14 @@ pio pkg update
 
 ### История изменений
 
+#### 0.5.3 (2026-12-07)
+- `platformio.ini`: `ETL@^2.1.5`; из `lib_deps` убраны дубли — `bertmelis/espMqttClient` (его ставит
+  манифест ETL) и `gyverlibs/GyverIO` (тянет `EncButton`)
+- оставлены только библиотеки, которые проект включает сам: `GTimer`, `FileData`, `ArduinoJson`,
+  `EncButton`, `vl53l0x`
+- проверено с нуля (пустой `.pio/libdeps`): espMqttClient, AsyncTCP и GyverIO поставились сами
+- сборка: RAM 41 064 (12.5%), Flash 1 287 775 (67.8%)
+
 #### 0.5.2 (2026-12-04)
 - ETL поднят до 2.1.4 (`platformio.ini`); код проекта не менялся — API `etl::mqtt` тот же
 - ETL 2.1.4 объявляет `espMqttClient` в своём манифесте; в проекте он и так прописан явно

@@ -79,8 +79,10 @@ On Windows it is `& "$env:USERPROFILE\.platformio\penv\Scripts\pio.exe" run -e e
 - Gesture zones in `src/main.cpp`: closer than 100 mm turns the light off, 150–500 mm turns it on;
   `GUESTURE_DELAY` (2000 ms) debounces gestures **shared with the button**, so both paths check
   `millis() - guesture_time`. Any change must keep sensor and button from fighting each other.
-- `platformio.ini` — dependencies are pinned (ETL, Gyver libraries, PubSubClient, ArduinoJson,
-  VL53L0X). Add a new library only on request; do not bump versions "while at it".
+- `platformio.ini` — dependencies are pinned (ETL, Gyver libraries, ArduinoJson, VL53L0X).
+  Add a new library only on request; do not bump versions "while at it".
+  `espMqttClient`, `AsyncTCP` (from the ETL manifest) and `GyverIO` (from `EncButton`) are **not**
+  listed on purpose — keep in `lib_deps` only what the project includes directly.
   This is a single-purpose env (`[env:esp32c3]`); the `-D BOARD_ESP32_C3_SUPER_MINI` and USB CDC flags
   are required for the board, not leftovers.
 - **Never raise the ETL version in `lib_deps` on your own.** Ask the user and wait for an explicit

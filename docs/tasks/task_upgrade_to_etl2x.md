@@ -1,6 +1,8 @@
 # Задача: переход KitchenLight на ETL 2.x и Arduino core 3.x
 
-Статус: план, ждёт завершения работ ETL → ETLTest → Moonshine. Создано 2026-11-24.
+Статус: задача выполнена на ETL 2.x — проект на ETL 2.1.5 (версия 0.5.3, 2026-12-07). Документ оставлен
+как история задачи; актуальные версии и зависимости — в `platformio.ini` и `README.md`. Открыты только
+аппаратные проверки. Создано 2026-11-24.
 
 ## Требования к разработке
 
@@ -35,7 +37,8 @@
   и PlatformIO брал HEAD ветки — поэтому «прыжка через поколения» не было, переход 1.1.5 → 2.0.0;
 - одно окружение `esp32c3` (плата esp32-c3-devkitm-1, `BOARD_ESP32_C3_SUPER_MINI`);
 - `-std=gnu++17`, `build_unflags = -std=gnu++11, -Wregister` — совместимо с core 3.x;
-- зависимости: GTimer, FileData, GyverIO, EncButton, ArduinoJson, vl53l0x, PubSubClient.
+- зависимости на момент старта: GTimer, FileData, GyverIO, EncButton, ArduinoJson, vl53l0x,
+  PubSubClient (с 0.5.3 PubSubClient в проекте нет, `espMqttClient` ставится из манифеста ETL).
 
 Код (при переходе **не менялся**):
 
@@ -270,8 +273,7 @@ PubSubClient из `lib_deps` убирается.
 - [ ] **Б2.** Проверка webui на реальной плате: лента, кнопка, яркость, настройки,
       переключение content ↔ settings, сохранение в LittleFS, переживание перезагрузки.
 - [x] **Б4.** Will перенесён в топик состояния (0.5.1), проверено на железе.
-      `platformio.ini` временно указывает на локальную `../ETL`: после публикации ETL 2.1.1
-      вернуть `https://github.com/JimorMarlow/ETL@^2.1.1` и пересобрать.
+      Локальная `../ETL` больше не используется: в `platformio.ini` пин `ETL@^2.1.5`.
 - [ ] Аппарат: подключить светодиодную ленту, VL53L0X и кнопку, прогнать `welcome_blink()`,
       инверсию, плавность, датчик расстояния (сейчас в консоли «Failed to detect and initialize sensor!»).
 - [ ] После проверки на железе — MINOR-версия и запись итогов в `task_upgrade_to_etl2x_history.md`.
