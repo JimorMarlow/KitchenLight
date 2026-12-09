@@ -16,3 +16,7 @@ const uint32_t LIGHT_RESOLUTION = 10;
 const int BTN_PIN = 7; // GPIO 7
 const uint32_t LIGHT_TOGGLE_DELAY = 1500;
 const uint32_t LIGHT_GUESTURE_DELAY = 500;
+
+// Отладочный вывод расстояния с датчика: нужен для настройки управления жестами.
+// Включить - поставить 1 и пересобрать.
+#define KL_DEBUG_DISTANCE 0

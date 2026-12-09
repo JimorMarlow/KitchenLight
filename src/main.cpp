@@ -33,6 +33,7 @@ Button btn(BTN_PIN);
 #include <Wire.h>
 #include <VL53L0X.h>
 VL53L0X sensor;
+bool sensor_ok = false;   // датчик нашёлся при старте: без него расстояние не читаем
 uint32_t guesture_time = 0;
 const uint32_t GUESTURE_DELAY = 2000;
 
@@ -64,15 +65,17 @@ void setup() {
     sensor.setTimeout(500);
     if (!sensor.init())
     {
-      Serial.println("Failed to detect and initialize sensor!");
-    //  while (1) {}
+      Serial.println("Failed to detect and initialize sensor, distance control disabled");
     }
-
-    // Start continuous back-to-back mode (take readings as
-    // fast as possible).  To use continuous timed mode
-    // instead, provide a desired inter-measurement period in
-    // ms (e.g. sensor.startContinuous(100)).
-    sensor.startContinuous();
+    else
+    {
+      // Start continuous back-to-back mode (take readings as
+      // fast as possible).  To use continuous timed mode
+      // instead, provide a desired inter-measurement period in
+      // ms (e.g. sensor.startContinuous(100)).
+      sensor.startContinuous();
+      sensor_ok = true;
+    }
 }
 
 void loop() 
@@ -89,10 +92,21 @@ void loop()
   }
 
   // расстояние
-  if (sensor.timeoutOccurred()) { Serial.println("distance sensor TIMEOUT"); }
+  if (!sensor_ok) {
+    // датчик не найден при старте: не читаем его, иначе каждая итерация loop()
+    // ждёт до 500 мс по I2C — веб-интерфейс и MQTT отвечают с задержкой
+  }
+  else if (sensor.timeoutOccurred()) { Serial.println("distance sensor TIMEOUT"); }
   else {
     uint16_t distance = sensor.readRangeContinuousMillimeters();
-    //Serial.printf("distance: %d mm\n", distance);
+#if KL_DEBUG_DISTANCE
+    // Что реально измеряет датчик (см. KL_DEBUG_DISTANCE в pinout.h)
+    static uint32_t dbg_last = 0;
+    if (millis() - dbg_last > 500) {
+      dbg_last = millis();
+      Serial.printf("distance: %d mm\n", distance);
+    }
+#endif
     if((millis() - guesture_time) > GUESTURE_DELAY)
     {
       if(distance < 100 && light.is_active())

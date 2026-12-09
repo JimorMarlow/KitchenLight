@@ -28,6 +28,16 @@ pio pkg update
 
 ### История изменений
 
+#### 0.5.4 (2026-12-09)
+- `main.cpp`: если датчик расстояния не инициализировался при старте, его больше не читают — раньше
+  каждая итерация `loop()` ждала до 500 мс на I2C, и веб-интерфейс с MQTT отвечали с задержкой
+- сообщение в лог стало понятным: `Failed to detect and initialize sensor, distance control disabled`
+  (`sensor_ok`), и стартует continuous-режим только у найденного датчика
+- `KL_DEBUG_DISTANCE` в `pinout.h`: вывод `distance: %d mm` раз в 500 мс для отладки жестов
+- ETL `^2.1.6`: `/api/connect` отвечает сразу (`pending`), страница настроек дожидается статуса;
+  убран перезапуск HTTP-сервера через 5 с после подключения к STA
+- сборка: RAM 41 056 (12.5%), Flash 1 287 883 (67.8%)
+
 #### 0.5.3 (2026-12-07)
 - `platformio.ini`: `ETL@^2.1.5`; из `lib_deps` убраны дубли — `bertmelis/espMqttClient` (его ставит
   манифест ETL) и `gyverlibs/GyverIO` (тянет `EncButton`)
